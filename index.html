@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI Video Studio Agent</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #0b0f19; color: #f1f5f9; padding-bottom: 85px; }
+    header { background: linear-gradient(135deg, #1e1b4b, #0f172a); padding: 16px; border-bottom: 1px solid #1e293b; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; justify-content: space-between; }
+    .badge { background: #10b98122; color: #34d399; border: 1px solid #10b98155; padding: 3px 8px; border-radius: 12px; font-size: 11px; }
+    .container { padding: 16px; max-width: 600px; margin: auto; }
+    .card { background: #131a2a; border: 1px solid #1e293b; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; margin-top: 12px; }
+    textarea, select, input { width: 100%; background: #0b0f19; border: 1px solid #334155; color: #fff; border-radius: 10px; padding: 12px; font-size: 14px; outline: none; }
+    textarea:focus, select:focus, input:focus { border-color: #6366f1; }
+    button { width: 100%; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; border: none; padding: 14px; border-radius: 12px; font-size: 15px; font-weight: 600; margin-top: 16px; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+    .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .chip { background: #1e293b; border: 1px solid #334155; color: #cbd5e1; padding: 6px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; }
+    .output-box { background: #090d16; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; margin-top: 14px; white-space: pre-wrap; font-size: 13px; line-height: 1.5; color: #e2e8f0; max-height: 320px; overflow-y: auto; }
+    audio { width: 100%; margin-top: 12px; border-radius: 8px; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid #1e293b; display: flex; justify-content: space-around; padding: 10px 0; z-index: 20; }
+    .nav-item { color: #64748b; font-size: 12px; text-align: center; cursor: pointer; flex: 1; }
+    .nav-item.active { color: #818cf8; font-weight: 600; }
+    .nav-item span { display: block; font-size: 18px; margin-bottom: 2px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .platform-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .p-box { background: #0b0f19; border: 1px solid #1e293b; padding: 10px; border-radius: 10px; font-size: 12px; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎬 AI Video Studio <span class="badge">● Chrome WebApp</span></h1>
+</header>
+
+<div class="container">
+  <div id="tab-generate" class="tab active">
+    <div class="card">
+      <h3 style="margin:0 0 4px 0; font-size:16px;">Long Video Generator (₹0 AI)</h3>
+      <p style="margin:0; font-size:12px; color:#94a3b8;">Topic likhein — AI poori script, scenes, aur free voiceover banayega.</p>
+
+      <label>Video Topic / Story Idea</label>
+      <textarea id="videoTopic" rows="3" placeholder="Jaise: Ek gareeb ladke ki mehnat aur safalta ki kahani, ya History of Taj Mahal..."></textarea>
+
+      <label>Video Length</label>
+      <select id="videoDuration">
+        <option value="1 Minute (Short/Reel)">1 Minute (Short / Reel)</option>
+        <option value="5 Minutes (Long Video)" selected>5 Minutes (Long Video)</option>
+        <option value="10 Minutes (Full Documentary)">10 Minutes (Full Documentary)</option>
+      </select>
+
+      <label>AI Voice (100% Free)</label>
+      <select id="videoVoice">
+        <option value="hi-IN-MadhurNeural">Hindi Male (Madhur - Natural)</option>
+        <option value="hi-IN-SwaraNeural">Hindi Female (Swara - Clear)</option>
+        <option value="en-IN-NeerjaNeural">Indian English (Neerja)</option>
+      </select>
+
+      <label>Visual Style</label>
+      <select id="videoStyle">
+        <option value="3D Animation Style">3D Animation Style</option>
+        <option value="2D Hindi Story Illustration">2D Animated Story</option>
+        <option value="Cinematic Realistic">Cinematic Realistic</option>
+      </select>
+
+      <button id="btnGen" onclick="generateLongVideo()">✨ Generate Script + AI Voiceover</button>
+
+      <div id="genResult" style="display:none;">
+        <div id="audioContainer"></div>
+        <div id="scriptOutput" class="output-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-edit" class="tab">
+    <div class="card">
+      <h3 style="margin:0 0 4px 0; font-size:16px;">AI Video Editor Agent</h3>
+      <p style="margin:0; font-size:12px; color:#94a3b8;">Apne video ke liye editing command likhein ya preset chunein.</p>
+
+      <div class="chip-row">
+        <div class="chip" onclick="setEditCmd('16:9 video ko 9:16 Reels format mein convert karo aur Hindi animated captions lagao')">📱 9:16 Reels + Captions</div>
+        <div class="chip" onclick="setEditCmd('Video ke beech ke khali pauses cut karo aur soft background music add karo')">✂️ Auto Cut + Music</div>
+        <div class="chip" onclick="setEditCmd('Video ko 4K clarity mein enhance karo aur cinematic color grading lagao')">🎨 4K Enhance</div>
+      </div>
+
+      <label>Editing Command</label>
+      <textarea id="editCommand" rows="3" placeholder="AI ko batayein video mein kya edit karna hai..."></textarea>
+
+      <label>Output Size</label>
+      <select id="aspectRatio">
+        <option value="9:16 (Reels / Shorts)">9:16 (Reels / Shorts)</option>
+        <option value="16:9 (YouTube Long Video)">16:9 (YouTube Landscape)</option>
+        <option value="1:1 (Square Post)">1:1 (Instagram Square)</option>
+      </select>
+
+      <button id="btnEdit" onclick="runEditCommand()">⚡ Create AI Edit Plan & Queue</button>
+      <div id="editOutput" class="output-box" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div id="tab-agent" class="tab">
+    <div class="card">
+      <h3 style="margin:0 0 10px 0; font-size:16px;">Connected Platforms</h3>
+      <div class="platform-grid">
+        <div class="p-box"><span>🌐 Chrome App</span><span style="color:#34d399;">Active</span></div>
+        <div class="p-box"><span>✈️ Telegram</span><span style="color:#34d399;">Webhook Ready</span></div>
+        <div class="p-box"><span>📸 Instagram</span><span style="color:#fbbf24;">API Ready</span></div>
+        <div class="p-box"><span>💬 WhatsApp</span><span style="color:#fbbf24;">API Ready</span></div>
+      </div>
+
+      <label>AI Agent Se Baat Karein (Ideas, Titles, Hashtags)</label>
+      <input id="chatInput" placeholder="Jaise: Mere video ke liye 5 viral YouTube titles batao..." />
+      <button id="btnChat" onclick="sendChat()">🚀 Send to AI Agent</button>
+      <div id="chatOutput" class="output-box" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px 0; font-size:15px;">Render Queue (Colab GPU Sync)</h3>
+      <button style="margin-top:4px; padding:10px; font-size:13px; background:#1e293b;" onclick="loadJobs()">🔄 Refresh Jobs</button>
+      <div id="jobsList" style="margin-top:10px; font-size:13px; color:#94a3b8;">Abhi koi job queue mein nahi hai.</div>
+    </div>
+  </div>
+</div>
+
+<div class="nav">
+  <div class="nav-item active" onclick="switchTab('generate', this)"><span>🎬</span>Long Video</div>
+  <div class="nav-item" onclick="switchTab('edit', this)"><span>✂️</span>AI Editor</div>
+  <div class="nav-item" onclick="switchTab('agent', this)"><span>🤖</span>Agent & Sync</div>
+</div>
+
+<script>
+  function switchTab(name, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    el.classList.add('active');
+    if (name === 'agent') loadJobs();
+  }
+
+  function setEditCmd(text) {
+    document.getElementById('editCommand').value = text;
+  }
+
+  async function generateLongVideo() {
+    const topic = document.getElementById('videoTopic').value.trim();
+    if (!topic) return alert("Pehle video ka topic likhein!");
+    const btn = document.getElementById('btnGen');
+    btn.disabled = true; btn.innerText = "⏳ AI Script aur Voiceover ban raha hai...";
+
+    try {
+      const res = await fetch('/api/long-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic,
+          duration: document.getElementById('videoDuration').value,
+          voice: document.getElementById('videoVoice').value,
+          style: document.getElementById('videoStyle').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('genResult').style.display = 'block';
+      document.getElementById('scriptOutput').innerText = data.script;
+      if (data.audio_url) {
+        document.getElementById('audioContainer').innerHTML = `
+          <p style="font-size:12px; color:#34d399; margin:10px 0 4px 0;">🔊 Free AI Voiceover Taiyar Hai (Download bhi kar sakte hain):</p>
+          <audio controls src="${data.audio_url}"></audio>
+        `;
+      }
+    } catch (e) {
+      alert("Server se connect nahi ho paya. Check karein Render live hai ya nahi.");
+    }
+    btn.disabled = false; btn.innerText = "✨ Generate Script + AI Voiceover";
+  }
+
+  async function runEditCommand() {
+    const command = document.getElementById('editCommand').value.trim();
+    if (!command) return alert("Editing command likhein!");
+    const btn = document.getElementById('btnEdit');
+    btn.disabled = true; btn.innerText = "⏳ AI Plan bana raha hai...";
+
+    const res = await fetch('/api/edit-command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        command,
+        aspect_ratio: document.getElementById('aspectRatio').value
+      })
+    });
+    const data = await res.json();
+    const out = document.getElementById('editOutput');
+    out.style.display = 'block';
+    out.innerText = "✅ Job ID: " + data.job_id + "\n\n" + data.plan;
+    btn.disabled = false; btn.innerText = "⚡ Create AI Edit Plan & Queue";
+  }
+
+  async function sendChat() {
+    const message = document.getElementById('chatInput').value.trim();
+    if (!message) return;
+    const btn = document.getElementById('btnChat');
+    btn.disabled = true; btn.innerText = "⏳ Soch raha hai...";
+
+    const res = await fetch('/api/agent-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, platform: "Chrome WebApp" })
+    });
+    const data = await res.json();
+    const out = document.getElementById('chatOutput');
+    out.style.display = 'block';
+    out.innerText = data.reply;
+    btn.disabled = false; btn.innerText = "🚀 Send to AI Agent";
+  }
+
+  async function loadJobs() {
+    const res = await fetch('/api/jobs');
+    const data = await res.json();
+    const box = document.getElementById('jobsList');
+    if (!data.jobs || data.jobs.length === 0) {
+      box.innerHTML = "Abhi koi job queue mein nahi hai.";
+      return;
+    }
+    box.innerHTML = data.jobs.map(j => `
+      <div style="background:#0b0f19; padding:10px; border-radius:8px; margin-bottom:8px; border:1px solid #1e293b;">
+        <div style="color:#fff; font-weight:600;">#${j.id} — ${j.topic}</div>
+        <div style="font-size:11px; color:#818cf8; margin-top:4px;">Status: ${j.status}</div>
+      </div>
+    `).join('');
+  }
+</script>
+</body>
+</html>
