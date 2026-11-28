@@ -38,21 +38,20 @@ def ask_gemini(prompt: str) -> str:
     if not GEMINI_API_KEY:
         return "ERROR: GEMINI_API_KEY Render ke Environment tab mein set nahi hai!"
 
-    # AQ. keys Vertex AI Express mode use karti hain, AIza keys standard mode
-    clients_to_try = []
-    if GEMINI_API_KEY.startswith("AQ."):
-        clients_to_try.append(genai.Client(vertexai=True, api_key=GEMINI_API_KEY))
-        clients_to_try.append(genai.Client(api_key=GEMINI_API_KEY))
-    else:
-        clients_to_try.append(genai.Client(api_key=GEMINI_API_KEY))
-        clients_to_try.append(genai.Client(vertexai=True, api_key=GEMINI_API_KEY))
+    clients_to_try = [
+        genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta"}),
+        genai.Client(api_key=GEMINI_API_KEY),
+        genai.Client(vertexai=True, api_key=GEMINI_API_KEY),
+    ]
 
     models_to_try = [
         "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
         "gemini-2.0-flash",
-        "gemini-flash-latest"
     ]
-    last_error = ""
+    errors = []
+
     for client in clients_to_try:
         for model_name in models_to_try:
             try:
@@ -63,9 +62,33 @@ def ask_gemini(prompt: str) -> str:
                 if response and response.text:
                     return response.text
             except Exception as e:
-                last_error = f"{model_name}: {str(e)}"
-                continue
-    return f"AI Error: {last_error}"
+                errors.append(f"{model_name}: {str(e)}")
+
+        try:
+            available = list(client.models.list())
+            candidates = [
+                m.name for m in available
+                if "gemini" in m.name.lower()
+                and "embedding" not in m.name.lower()
+                and "imagen" not in m.name.lower()
+                and "veo" not in m.name.lower()
+            ]
+            candidates.sort(key=lambda x: (0 if "flash" in x.lower() else 1))
+            for m_name in candidates[:5]:
+                try:
+                    response = client.models.generate_content(
+                        model=m_name,
+                        contents=prompt,
+                    )
+                    if response and response.text:
+                        return response.text
+                except Exception as e:
+                    errors.append(f"{m_name}: {str(e)}")
+        except Exception as e:
+            errors.append(f"list: {str(e)}")
+
+    first_err = errors[0] if errors else "Unknown error"
+    return f"AI Error: {first_err}"
 
 
 class LongVideoRequest(BaseModel):
