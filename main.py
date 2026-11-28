@@ -14,8 +14,8 @@ app = FastAPI(title="AI Video Agent Studio")
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 JOBS_FILE = "jobs.json"
 
 
@@ -36,13 +36,36 @@ def save_jobs(jobs):
 
 def ask_gemini(prompt: str) -> str:
     if not GEMINI_API_KEY:
-        return "Error: GEMINI_API_KEY Render mein set nahi hai."
-    client = genai.Client(api_key=GEMINI_API_KEY)
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-    )
-    return response.text
+        return "ERROR: GEMINI_API_KEY Render ke Environment tab mein set nahi hai!"
+
+    # AQ. keys Vertex AI Express mode use karti hain, AIza keys standard mode
+    clients_to_try = []
+    if GEMINI_API_KEY.startswith("AQ."):
+        clients_to_try.append(genai.Client(vertexai=True, api_key=GEMINI_API_KEY))
+        clients_to_try.append(genai.Client(api_key=GEMINI_API_KEY))
+    else:
+        clients_to_try.append(genai.Client(api_key=GEMINI_API_KEY))
+        clients_to_try.append(genai.Client(vertexai=True, api_key=GEMINI_API_KEY))
+
+    models_to_try = [
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-flash-latest"
+    ]
+    last_error = ""
+    for client in clients_to_try:
+        for model_name in models_to_try:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                )
+                if response and response.text:
+                    return response.text
+            except Exception as e:
+                last_error = f"{model_name}: {str(e)}"
+                continue
+    return f"AI Error: {last_error}"
 
 
 class LongVideoRequest(BaseModel):
@@ -83,20 +106,22 @@ async def create_long_video(req: LongVideoRequest):
     """
     ai_output = ask_gemini(prompt)
 
-    voice_text = ai_output
-    if "FULL_VOICEOVER:" in ai_output:
-        voice_text = ai_output.split("FULL_VOICEOVER:")[-1].strip()
-    voice_text = voice_text[:1500]
+    audio_url = None
+    if not ai_output.startswith("ERROR:") and not ai_output.startswith("AI Error:"):
+        voice_text = ai_output
+        if "FULL_VOICEOVER:" in ai_output:
+            voice_text = ai_output.split("FULL_VOICEOVER:")[-1].strip()
+        voice_text = voice_text[:1500]
 
-    audio_filename = f"voice_{uuid.uuid4().hex[:8]}.mp3"
-    audio_path = os.path.join("static", audio_filename)
+        audio_filename = f"voice_{uuid.uuid4().hex[:8]}.mp3"
+        audio_path = os.path.join("static", audio_filename)
 
-    try:
-        communicate = edge_tts.Communicate(voice_text, req.voice)
-        await communicate.save(audio_path)
-        audio_url = f"/static/{audio_filename}"
-    except Exception:
-        audio_url = None
+        try:
+            communicate = edge_tts.Communicate(voice_text, req.voice)
+            await communicate.save(audio_path)
+            audio_url = f"/static/{audio_filename}"
+        except Exception:
+            audio_url = None
 
     job_id = uuid.uuid4().hex[:8]
     jobs = load_jobs()
@@ -189,3 +214,4 @@ async def telegram_webhook(request: Request):
                     json={"chat_id": chat_id, "text": reply}
                 )
     return {"ok": True}
+    
